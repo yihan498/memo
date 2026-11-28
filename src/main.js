@@ -1,6 +1,7 @@
 const { app, BrowserWindow, Menu, Tray, ipcMain, screen, nativeImage, Notification, globalShortcut, clipboard } = require('electron');
 const path = require('path');
 const Store = require('electron-store');
+const { resolveStoreDir } = require('./storeDir');
 
 // Fix for GPU crash with transparent windows
 app.disableHardwareAcceleration();
@@ -21,7 +22,9 @@ if (process.env.TODO_DATA_DIR) app.setPath('userData', process.env.TODO_DATA_DIR
 else app.setPath('userData', path.join(app.getPath('appData'), 'desktop-todo'));
 
 // Initialize store for settings
+// MEMO_STORE_DIR 设了就把存储文件（config.json）放到那个文件夹；TODO_DATA_DIR 设了永远以它为准
 const store = new Store({
+  cwd: resolveStoreDir(process.env, app.getPath('userData')),
   defaults: {
     windowBounds: { width: 320, height: 480, x: 100, y: 100 },
     alwaysOnTop: true,
