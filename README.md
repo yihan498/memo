@@ -77,5 +77,6 @@ npm run build:win  :: 打包安装程序到 dist/
 - `src/renderer/services/todoSort.js` — 待办四象限排序 / 截止状态 / 截止提醒，纯函数，有测试
 - `src/renderer/components/TodoForm.js` — 待办表单
 - 样式全部在 `index.html` 的 `<style>`，颜色只用 `:root` 变量（已去掉 Tailwind）
+- 数据位置：默认是系统用户数据目录下的 `desktop-todo`；设置环境变量 `MEMO_STORE_DIR` 可以把存储文件（`config.json`）放到别处（例如放进想一起备份的文件夹）。`TODO_DATA_DIR`（调试用）优先级更高：两个都设时以 `TODO_DATA_DIR` 为准。换位置时先关掉 Memo，把原来的 `config.json` 复制过去再设变量，原文件不要删，出问题把变量去掉就退回
 - 调试：设置环境变量 `TODO_DATA_DIR` 指向独立目录（如项目下 `.testdata/`，已 gitignore），不污染真实数据；此时窗口显示不抢焦点。再设 `TODO_DEBUG_EVAL` 指向一个 js 文件，页面加载 1.5 秒后在渲染进程执行它（模拟输入 / 点击）
 - 界面截图测试已封装成项目 skill：`.claude/skills/ui-check/`（一条命令完成：隔离数据 → 启动 → 模拟输入 → 定时截图 → 只关测试实例）。改完界面就跑一次，用法见其中的 SKILL.md
