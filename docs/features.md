@@ -15,6 +15,7 @@
 | 5 | 每日常规 | 多项同时计时 | 分别点 ▶ | `startTimer` 不互斥，各计各的 | ✓ |
 | 6 | 每日常规 | 跨 0 点计时截断 | 无需操作 | `rollover` 先把还在跑的段按当天 24:00 关掉 | ✓ |
 | 7 | 每日常规 | 晚间检查提醒（默认 21:30，可改） | 每日页改时间 | `pendingCheck()`：过了检查时间、今天没提醒过、还有没做完 → 弹一次通知；`lastNotifiedDate` 保证每天一次；改时间后当天可再提醒一次 | ✓ |
+| 7a | 每日常规 | 定时提醒（站起来走走、喝水……） | 每日页铃铛按钮打开设置：内容、间隔分钟、开 / 关、共用时段、暂停全部 | `services/reminders.js` 的 `tickReminders()` 每 30 秒排一次：到点进右下角小窗（`main.js` 的 `showReminders`，置顶、不抢焦点）；点 Get 从点的时刻重排（`resolveReminder`），点 × 或 5 分钟不点算忽视、从弹出时刻重排；同一条只弹一个；过时超过一个间隔（关机、睡眠）不补弹；`remindLog` 记每天每条弹了 / 点了几次，记录页显示 | `tests/remind.test.mjs` |
 | 8 | 每日常规 | 过检查时间后未完成标红 | 无需操作 | `pastCheckTime()` 传给列表渲染 | ✓ |
 | 9 | 每日常规 | 最近 7 天圆点 | 悬停看漏了哪些 | `recentDays()` 读 `dailyHistory`：绿全完成 / 红有漏 / 灰无记录 / 空心今天 | ✓ |
 | 10 | 分区 | 同分区框在一起、显示剩余数 | 输入框中间填分区，或待办里写 `#产品` | `groupByArea()`：没做完的分区（按名字）→ 未分区 → 全做完的分区（虚线框沉底） | ✓ |
@@ -56,7 +57,7 @@
 | 43 | 系统 | 检查更新 | 启动时 + 每 12 小时 | `updater.js`：Windows 用 electron-updater 后台下载，点通知立即重启安装，不点就下次退出时装；Mac 没有开发者签名不能自动装，只通知并打开下载页；两边的通知都带发布说明的第一句（`noteSummary`，取自 `docs/releases/<版本>.md`） | `tests/updater.test.mjs` |
 | 44 | 数据 | 本地存储、卸载保留、不上传 | 无需操作 | electron-store 写 `%APPDATA%\desktop-todo\config.json`（Mac 在 `~/Library/Application Support/desktop-todo`）；联网只有查更新和下载安装包 | — |
 | 45 | 发布 | Windows 安装包 + Mac 测试版 dmg（Apple 芯片 / Intel） | Releases 下载 | 推 `v*` 标签 → GitHub Actions 打包；发布前在打包机上真的打开三个包、截图、检查托盘 / 窗口 / 全局快捷键，有一项不行就不发布（`.github/scripts/smoke.sh`） | — |
-| 46 | 开发 | 隔离调试实例 + 界面截图测试 | `.claude/skills/ui-check/` | `TODO_DATA_DIR` 指向独立数据目录且不抢焦点；`TODO_DEBUG_EVAL` 注入脚本模拟输入；19 个测试场景 | — |
+| 46 | 开发 | 隔离调试实例 + 界面截图测试 | `.claude/skills/ui-check/` | `TODO_DATA_DIR` 指向独立数据目录且不抢焦点；`TODO_DEBUG_EVAL` 注入脚本模拟输入，`TODO_DEBUG_POPUP_EVAL` 在提醒小窗里模拟点击；调试实例的其他窗口（提醒小窗）另存截图 | — |
 
 ## 二、数据长什么样
 
@@ -68,6 +69,7 @@
 | `dailyHistory` | 每天一条：总数、完成数、漏掉的名字、每项明细（计时分钟和时间段），永久保留 |
 | `todoLog` | 待办完成日志，清除已完成后也不删 |
 | `ideas` | 想法，含状态、分区、来源（剪贴板） |
+| `reminders` / `remindHours` / `remindPaused` / `remindLog` | 定时提醒：每条的内容、间隔分钟、开关、下次时间（毫秒）；共用时段；是否暂停；每天每条 `{ text, shown, got }` |
 | `checkTime` / `lastNotifiedDate` / `lastResetDate` | 晚间检查时间、今天提醒过没有、上次重置日期 |
 | `view` / `todoSort` / `theme` / `alwaysOnTop` / `windowBounds` | 界面偏好 |
 

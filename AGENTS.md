@@ -27,6 +27,7 @@ Memo 欢迎你按自己的习惯改。代码是 MIT 协议，fork 下来让你�
 | 计时、0 点重置、历史记录 | `services/dailyManager.js` |
 | 记录页的统计口径 | `services/records.js`（计算）+ `components/Records.js`（渲染） |
 | 想法页 | `services/ideas.js` + `components/Ideas.js` |
+| 定时提醒（默认条目、间隔范围、几分钟不点算忽视） | 规则 `services/reminders.js`（`DEFAULT_REMINDERS`、`EVERY_MIN/MAX`、`IGNORE_MS`），用例 `tests/remind.test.mjs`；设置面板 `components/RemindPanel.js`；排程和记次 `app.js` 的 `tickRemind`；右下角小窗 `src/renderer/remind.html` + `main.js` 的 `showReminders` |
 | 窗口内快捷键 | `src/renderer/app.js` 的 `setupKeyboardShortcuts()`，帮助面板也在那里 |
 | 全局快捷键（`Ctrl+Alt+D` / `I` / `V`，收集模式 `Ctrl+Alt+Shift+V`） | `src/main.js` 里的 `globalShortcut.register` |
 | 窗口宽度（280–400） | `src/main.js` 的 `minWidth` / `maxWidth` |
