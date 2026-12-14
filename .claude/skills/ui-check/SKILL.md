@@ -20,12 +20,18 @@ description: Visually verify Memo's real UI after a change — launches an isola
 
 ```bash
 S=.claude/skills/ui-check
-$S/ui-check.sh <seed.json> [eval.js|-] [截图秒数,逗号分隔]
+$S/ui-check.sh <seed.json> [eval.js|-] [截图秒数,逗号分隔] [popup-eval.js]
 
 $S/ui-check.sh $S/fixtures/daily-countdown.json - 5,16                     # 倒计时：16 秒时 1 分钟项应已到点沉底
 $S/ui-check.sh $S/fixtures/todo-areas.json - 4                             # 待办分区 + 已完成分区沉底
 $S/ui-check.sh $S/fixtures/todo-areas.json $S/fixtures/quick-add.eval.js 4 # 一句话添加 → 已填好的表单
+$S/ui-check.sh $S/fixtures/remind.json $S/fixtures/remind-panel.eval.js 5     # 定时提醒设置面板（另有 shot1-1.png = 右下角小窗）
+$S/ui-check.sh $S/fixtures/remind.json $S/fixtures/remind-records.eval.js 10 $S/fixtures/remind-popup-get.eval.js
+                                                                           # 小窗里点「站起来」的 Get → 小窗剩喝水，记录页 3/4、本月统计
 ```
+
+调试实例的其他可见窗口（如定时提醒的右下角小窗）另存为 `shotN-K.png`；主窗口取面积最大的那个。
+第四个参数的脚本在提醒小窗第一次弹出 2 秒后、在小窗里执行（`TODO_DEBUG_POPUP_EVAL`）。
 
 运行后用 Read 看输出的 `PNG` 路径（`.testdata/shots/shotN.png`）。**下次运行会清空**，
 要对比前后图就先复制到 scratchpad。
@@ -38,6 +44,7 @@ seed 就是 electron-store 的 `config.json`。关键字段见 `src/renderer/app
 - `__TODAY__`：今天的 `YYYY-MM-DD`。`lastResetDate` 一定用它，否则启动时会触发跨天重置
 - `__AGO_<秒>__`：UTC ISO 时间。`runningSince: "__AGO_1500__"` 表示已计时 25 分钟
 - `__LOCAL_<±分钟>__`：本地时间，格式 `YYYY-MM-DDTHH:MM`，用于待办的 `dueAt` / `plannedAt`
+- `"__MS_<±秒>__"`（连引号）：换成毫秒时间戳数字，用于定时提醒的 `nextAt`；`"__MS_-60__"` = 1 分钟前就该弹了，启动即弹。`remindHours` 写 `00:00`–`00:00` = 全天，测试不受时刻影响
 - 没写 `windowBounds` 时自动放在 x=700，避开用户放在 100,100 附近的 Memo
 
 任务字段参照现有 fixtures：daily 用 `targetMin / countdown / sessions / runningSince / area`；

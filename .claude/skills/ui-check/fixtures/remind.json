@@ -1,0 +1,74 @@
+{
+  "view": "daily",
+  "lastResetDate": "__TODAY__",
+  "tasks": [
+    {
+      "id": "d1",
+      "text": "背单词",
+      "type": "daily",
+      "completed": false,
+      "createdAt": "__AGO_3600__"
+    },
+    {
+      "id": "d2",
+      "text": "写产品文档",
+      "type": "daily",
+      "completed": true,
+      "createdAt": "__AGO_3600__"
+    }
+  ],
+  "reminders": [
+    {
+      "id": "stand",
+      "text": "站起来走走",
+      "every": 60,
+      "on": true,
+      "nextAt": "__MS_-60__"
+    },
+    {
+      "id": "water",
+      "text": "喝水",
+      "every": 45,
+      "on": true,
+      "nextAt": "__MS_-30__"
+    },
+    {
+      "id": "eye",
+      "text": "眼保健操",
+      "every": 90,
+      "on": false,
+      "nextAt": null
+    }
+  ],
+  "remindHours": {
+    "start": "00:00",
+    "end": "00:00"
+  },
+  "remindPaused": false,
+  "remindLog": {
+    "__TODAY__": {
+      "stand": {
+        "text": "站起来走走",
+        "shown": 3,
+        "got": 2
+      },
+      "water": {
+        "text": "喝水",
+        "shown": 4,
+        "got": 4
+      }
+    },
+    "__DAY_-1__": {
+      "stand": {
+        "text": "站起来走走",
+        "shown": 8,
+        "got": 5
+      },
+      "water": {
+        "text": "喝水",
+        "shown": 9,
+        "got": 6
+      }
+    }
+  }
+}
