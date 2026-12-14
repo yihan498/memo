@@ -279,6 +279,39 @@
         kbd { font-family: inherit; font-size: 10px; font-weight: 500; padding: 1px 5px; border-radius: 4px; background: rgba(0,0,0,.14); margin-left: 6px; opacity: .75; vertical-align: 1px; }
         .btn.ghost kbd { background: var(--line); }
 
+        /* 定时提醒：每日页铃铛按钮 + 设置面板 */
+        .daily-right { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+        @media (max-width: 320px) { .check-label { display: none; } } /* 窗口拉到最窄时一行放不下，留时间框，说明在悬停提示里 */
+        .remind-btn { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 5px; color: var(--muted); }
+        .remind-btn:hover { background: var(--soft); color: var(--fg); }
+        .remind-btn.on { color: var(--accent); }
+        .remind-btn.paused { opacity: .45; }
+        .remind-btn svg { width: 13px; height: 13px; }
+        .r-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+        .r-head .form-title { margin: 0; }
+        .r-pause { font-size: 11px; padding: 3px 9px; border-radius: 5px; border: 1px solid var(--line); color: var(--muted); }
+        .r-pause:hover { color: var(--fg); }
+        .r-pause.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+        .r-hours { display: flex; align-items: center; gap: 6px; }
+        .r-hours em { font-style: normal; color: var(--muted); }
+        .field .r-hours input { width: auto; flex: 1; }
+        .r-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+        .r-row.off .r-text, .r-row.off .r-ev { opacity: .45; }
+        .r-on { flex: 0 0 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--muted); }
+        .r-on.on { background: var(--accent); border-color: var(--accent); }
+        .field .r-row input { padding: 5px 6px; }
+        .field .r-row .r-text, .field .r-row #rNewText { flex: 1; min-width: 0; width: auto; }
+        .r-ev { display: flex; align-items: center; gap: 3px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+        .field .r-ev input { width: 46px; text-align: center; padding: 5px 2px; }
+        .r-del { flex: 0 0 auto; min-width: 16px; font-size: 13px; color: var(--muted); }
+        .r-del.danger { font-size: 11px; }
+        .r-new { margin-top: 4px; padding-left: 20px; }
+        .r-today { font-size: 11px; color: var(--muted); margin: 10px 0 0; line-height: 1.6; }
+        .r-today b { color: var(--fg); font-weight: 600; }
+
+        .cal-remind { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.6; }
+        .cal-remind b { color: var(--fg); font-weight: 600; }
+
         /* 记录页 */
         .records { flex: 1; min-height: 0; display: flex; flex-direction: column; }
         .rec-top { padding: 8px 14px 6px; flex-shrink: 0; }
@@ -456,9 +489,14 @@
                     <span id="dailyProgress" class="daily-progress"></span>
                     <span id="dailyDots" class="daily-dots"></span>
                 </span>
-                <label title="到这个时间还有没做完的，会弹系统通知">
-                    晚间检查 <input id="checkTimeInput" type="time" class="check-time">
-                </label>
+                <span class="daily-right">
+                    <button id="remindBtn" type="button" class="remind-btn" title="定时提醒">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                    </button>
+                    <label title="到这个时间还有没做完的，会弹系统通知">
+                        <span class="check-label">晚间检查</span> <input id="checkTimeInput" type="time" class="check-time">
+                    </label>
+                </span>
             </div>
 
             <div id="todoBar" class="daily-bar no-drag hidden">
@@ -569,6 +607,14 @@
             <div class="form-actions">
                 <button id="fCancel" class="btn ghost">取消<kbd>Esc</kbd></button>
                 <button id="fSave" class="btn primary">保存<kbd>Ctrl ↵</kbd></button>
+            </div>
+        </div>
+
+        <!-- 定时提醒设置（每日页铃铛按钮打开，内容由 components/RemindPanel.js 画） -->
+        <div id="remindPanel" class="form-overlay no-drag hidden">
+            <div id="remindBody" class="form-scroll"></div>
+            <div class="form-actions">
+                <button id="remindClose" class="btn ghost">关闭<kbd>Esc</kbd></button>
             </div>
         </div>
 

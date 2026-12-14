@@ -30,6 +30,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // 收集模式开 / 关（Ctrl+Alt+Shift+V）
   onCollect: (cb) => ipcRenderer.on('collect', (e, on) => cb(on)),
 
+  // 定时提醒：把正弹着的提醒发给右下角小窗（空 = 收起）；小窗里点了 Get / × 回到这里
+  showReminders: (items, theme) => ipcRenderer.send('remind-show', items, theme),
+  onRemindAct: (cb) => ipcRenderer.on('remind-act', (e, id, got) => cb(id, got)),
+
   // Platform info
   platform: process.platform
 });

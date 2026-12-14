@@ -14,9 +14,14 @@ import { normArea, listAreas, groupByArea, clearArea } from './services/areas.js
 import { parseTodo } from './services/quickParse.js';
 import { Ideas } from './components/Ideas.js';
 import { addIdea, captureIdea, editIdea, removeIdea, setIdeaStatus } from './services/ideas.js';
+import { RemindPanel } from './components/RemindPanel.js';
+import { DEFAULT_REMINDERS, DEFAULT_HOURS, IGNORE_MS, tickReminders, resolveReminder, markShown, markGot,
+    addReminder, updateReminder, removeReminder } from './services/reminders.js';
 
 // 需要持久化的状态字段 → electron-store 的 key
-const PERSIST_KEYS = ['tasks', 'view', 'lastResetDate', 'dailyHistory', 'checkTime', 'lastNotifiedDate', 'todoSort', 'todoLog', 'ideas'];
+const PERSIST_KEYS = ['tasks', 'view', 'lastResetDate', 'dailyHistory', 'checkTime', 'lastNotifiedDate', 'todoSort', 'todoLog', 'ideas',
+    'reminders', 'remindHours', 'remindPaused', 'remindLog'];
+const REMIND_KEYS = ['reminders', 'remindHours', 'remindPaused', 'remindLog'];
 const VIEWS = ['daily', 'todo', 'records', 'ideas'];
 
 const store = {
@@ -37,9 +42,14 @@ class TodoWidgetApp {
             todoSort: 'time',       // 待办排序：'time' 按时间 | 'priority' 按重要程度
             todoLog: [],            // 待办完成日志（清除已完成后也保留，供记录页统计）
             ideas: [],              // 想法：随手记的小念头，和任务分开
+            reminders: DEFAULT_REMINDERS.map(r => ({ ...r })), // 定时提醒（站起来走走、喝水……），见 services/reminders.js
+            remindHours: { ...DEFAULT_HOURS },                 // 提醒时段，所有提醒共用
+            remindPaused: false,
+            remindLog: {},          // 每天每条提醒 弹了几次 / 点了几次
             lastNotifiedDate: null
         };
         this.currentTheme = 'dark';
+        this.remindPending = [];    // 正弹在右下角小窗里的提醒：{ id, text, every, shownAt }，不存盘（重启 = 这次算忽视）
         this.init();
     }
 
@@ -117,6 +127,25 @@ class TodoWidgetApp {
                 this.todoForm.open(null, p.area || !idea.area ? p : { ...p, area: idea.area, hits: [`分区 ${idea.area}`, ...p.hits] });
             }
         });
+        this.remindPanel = new RemindPanel(() => this.state, {
+            onUpdate: (id, attrs) => {
+                this.state.reminders = updateReminder(this.state.reminders, id, attrs);
+                if ('on' in attrs || 'every' in attrs) this.dropRemind(id);
+                this.saveRemind();
+            },
+            onAdd: (text, every) => { this.state.reminders = addReminder(this.state.reminders, text, every); this.saveRemind(); },
+            onRemove: (id) => { this.dropRemind(id); this.state.reminders = removeReminder(this.state.reminders, id); this.saveRemind(); },
+            onHours: (hours) => { this.state.remindHours = hours; this.saveRemind(); },
+            onPause: (paused) => {
+                this.state.remindPaused = paused;
+                if (paused) [...this.remindPending].forEach(p => this.dropRemind(p.id));
+                this.saveRemind();
+            }
+        });
+        if (window.electronAPI.onRemindAct) window.electronAPI.onRemindAct((id, got) => this.endRemind(id, got));
+        // 切页（包括本机扩展加的标签）就关掉提醒设置
+        document.querySelector('.tabs').addEventListener('click', () => this.remindPanel.close());
+
         // 全局快捷键 Ctrl+Alt+I：主进程呼出窗口后通知这里跳到想法页
         if (window.electronAPI.onQuickIdea) window.electronAPI.onQuickIdea(() => this.setView('ideas'));
         if (window.electronAPI.onClipIdea) window.electronAPI.onClipIdea((text, quiet) => this.handleClipIdea(text, quiet));
@@ -142,6 +171,7 @@ class TodoWidgetApp {
         setInterval(() => this.tickTimers(), 1000);
 
         this.updateUI();
+        this.renderRemindBtn();
         this.header.applyTheme(this.currentTheme);
         this.header.updateAlwaysOnTopButton(isAlwaysOnTop);
 
@@ -177,12 +207,76 @@ class TodoWidgetApp {
             this.persist();
         }
 
+        this.tickRemind(now.getTime());
+
         const pending = pendingCheck(this.state, now);
         if (pending) {
             window.electronAPI.notify(`今天还有 ${pending.length} 项常规没做`, pending.map(t => t.text).join('、'));
             this.state.lastNotifiedDate = dateKey(now);
             this.persist();
         }
+    }
+
+    // --- 定时提醒：每 30 秒排一次，到点弹右下角小窗（规则见 services/reminders.js）---
+
+    tickRemind(now = Date.now()) {
+        let dirty = false;
+        // 弹出 5 分钟还没点 = 忽视
+        this.remindPending.filter(p => now - p.shownAt >= IGNORE_MS).forEach(p => { this.endRemind(p.id, false, now, true); dirty = true; });
+        const { reminders, due } = tickReminders(this.state.reminders,
+            { hours: this.state.remindHours, paused: this.state.remindPaused, pending: this.remindPending.map(p => p.id) }, now);
+        if (reminders !== this.state.reminders) { this.state.reminders = reminders; dirty = true; }
+        for (const r of due) {
+            this.remindPending.push({ id: r.id, text: r.text, every: r.every, shownAt: now });
+            this.state.remindLog = markShown(this.state.remindLog, dateKey(new Date(now)), r);
+            dirty = true;
+        }
+        if (due.length) this.pushReminders();
+        if (dirty) this.saveRemind(false);
+    }
+
+    /** 一条提醒结束：got = 点了 Get（从现在重新数），否则 = 忽视（从弹出那一刻重新数） */
+    endRemind(id, got, now = Date.now(), quiet = false) {
+        const p = this.remindPending.find(x => x.id === id);
+        if (!p) return;
+        this.remindPending = this.remindPending.filter(x => x.id !== id);
+        if (got) this.state.remindLog = markGot(this.state.remindLog, dateKey(new Date(p.shownAt)), p);
+        this.state.reminders = resolveReminder(this.state.reminders, id, got ? now : p.shownAt);
+        this.pushReminders();
+        if (!quiet) this.saveRemind();
+    }
+
+    /** 关掉 / 删掉 / 改了间隔 / 暂停时，把还弹着的那条收起来（已记的「弹了 1 次」保留，算忽视） */
+    dropRemind(id) {
+        if (!this.remindPending.some(p => p.id === id)) return;
+        this.remindPending = this.remindPending.filter(p => p.id !== id);
+        this.pushReminders();
+    }
+
+    pushReminders() {
+        const hm = t => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+        if (window.electronAPI.showReminders) {
+            window.electronAPI.showReminders(this.remindPending.map(p => ({ id: p.id, text: p.text, every: p.every, time: hm(p.shownAt) })), this.currentTheme);
+        }
+    }
+
+    /** 存提醒相关的几项，刷新面板和铃铛；retick = 改了设置，马上按新设置排一次 */
+    saveRemind(retick = true) {
+        for (const k of REMIND_KEYS) store.set(k, this.state[k]);
+        if (retick) this.tickRemind();
+        this.remindPanel.render();
+        this.renderRemindBtn();
+        if (this.state.view === 'records') this.records.render(); // 记录页开着时，点了 Get 次数马上变
+    }
+
+    renderRemindBtn() {
+        const btn = document.getElementById('remindBtn');
+        const on = this.state.reminders.filter(r => r.on);
+        btn.classList.toggle('on', on.length > 0 && !this.state.remindPaused);
+        btn.classList.toggle('paused', this.state.remindPaused);
+        const { start, end } = this.state.remindHours;
+        btn.title = this.state.remindPaused ? '定时提醒：已暂停（点开设置）'
+            : on.length ? `定时提醒（${start}–${end}）：${on.map(r => `${r.text} 每 ${r.every} 分`).join('、')}` : '定时提醒：都关着（点开设置）';
     }
 
     // 每秒：只刷新正在计时那一项的数字和进度条；达标时自动勾选
@@ -251,6 +345,7 @@ class TodoWidgetApp {
     // --- 视图切换 ---
 
     setView(view) {
+        this.remindPanel.close();
         this.state.view = view;
         store.set('view', view);
         this.updateUI();
@@ -435,6 +530,7 @@ class TodoWidgetApp {
         this.currentTheme = this.currentTheme === 'dark' ? 'light' : 'dark';
         await saveTheme(this.currentTheme);
         this.header.applyTheme(this.currentTheme);
+        if (this.remindPending.length) this.pushReminders(); // 弹着的小窗跟着换深浅色
     }
 
     toggleHelp(force) {
@@ -543,6 +639,10 @@ class TodoWidgetApp {
             const help = document.getElementById('helpOverlay');
             if (!help.classList.contains('hidden')) { this.toggleHelp(false); e.preventDefault(); return; }
             if (this.todoForm.isOpen) return;
+            if (this.remindPanel.isOpen) {
+                if (e.key === 'Escape') { e.preventDefault(); this.remindPanel.close(); }
+                return;
+            }
             const typing = isTyping(document.activeElement);
 
             // 全局（任何时候）

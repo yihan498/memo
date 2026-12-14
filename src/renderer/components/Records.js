@@ -3,6 +3,7 @@
 import { escapeHtml } from '../utils/helpers.js';
 import { buildMonth, dayDetail, shiftMonth, fmtMin } from '../services/records.js';
 import { dateKey } from '../services/dailyManager.js';
+import { remindDay, remindSummary } from '../services/reminders.js';
 
 const hm = iso => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const KIND = { done: '完成', due: '截止', overdue: '逾期', planned: '计划' };
@@ -52,7 +53,8 @@ export class Records {
         const mo = buildMonth(state, this.ym);
         const [y, m] = this.ym.split('-');
         this.title.textContent = `${y} 年 ${Number(m)} 月`;
-        this.body.innerHTML = this.gridHtml(mo) + this.detailHtml(dayDetail(state, this.sel)) + this.statsHtml(mo);
+        this.body.innerHTML = this.gridHtml(mo) + this.detailHtml(dayDetail(state, this.sel), remindDay(state.remindLog, this.sel))
+            + this.statsHtml(mo, remindSummary(state.remindLog, `${this.ym}-01`, `${this.ym}-31`));
     }
 
     gridHtml(mo) {
@@ -75,7 +77,7 @@ export class Records {
             <div class="cal-legend"><span><i class="sw ok"></i>全部完成</span><span><i class="sw miss"></i>有漏</span><span><i class="dot due"></i>截止</span><span><i class="dot overdue"></i>逾期</span><span><i class="dot planned"></i>计划</span><span><i class="dot done"></i>完成</span></div>`;
     }
 
-    detailHtml(d) {
+    detailHtml(d, reminds = []) {
         const r = d.routine;
         let status = '';
         if (r && r.total) {
@@ -92,17 +94,20 @@ export class Records {
             return `<span class="chip ${cls}">${escapeHtml(i.text)}${extra}</span>`;
         }).join('') : r ? (r.missed || []).map(x => `<span class="chip bad">${escapeHtml(x)}</span>`).join('') : '';
         const todos = d.todos.map(t => `<div class="cal-todo ${t.kind}"><span class="tag">${KIND[t.kind]}${t.time ? ' ' + t.time : ''}</span><span class="txt">${escapeHtml(t.text)}</span></div>`).join('');
-        const empty = !chips && !todos ? `<p class="cal-none">${d.future ? '这天还没有安排' : '这天没有记录'}</p>` : '';
+        // 定时提醒：点了 Get 几次 / 弹了几次
+        const rem = reminds.length ? `<div class="cal-remind">定时提醒　${reminds.map(e => `${escapeHtml(e.text)} <b>${e.got}/${e.shown}</b>`).join(' · ')}</div>` : '';
+        const empty = !chips && !todos && !rem ? `<p class="cal-none">${d.future ? '这天还没有安排' : '这天没有记录'}</p>` : '';
         return `<div class="cal-detail">
             <div class="day-head"><b>${d.key.slice(5).replace('-', '/')} ${d.week}${d.today ? ' · 今天' : ''}</b>${status}</div>
             ${chips ? `<div class="chips">${chips}</div>` : ''}
             ${todos ? `<div class="cal-todos">${todos}</div>` : ''}
+            ${rem}
             ${empty}
             <button type="button" class="link-btn cal-add">+ 给这天添加待办</button>
         </div>`;
     }
 
-    statsHtml(mo) {
+    statsHtml(mo, reminds = []) {
         const s = mo.summary;
         const rate = s.rate === null ? '—' : s.rate + '%';
         const cards = `
@@ -123,6 +128,16 @@ export class Records {
                     <span class="per-num">${p.done}/${p.total}${p.timed ? ` · 均 ${Math.round(p.minutes / p.total)} 分` : ''}</span>
                 </div>`;
             }).join('')}` : '';
-        return cards + per;
+        const rem = reminds.length ? `
+            <div class="rec-h">定时提醒（本月 · 点了 / 弹了）</div>
+            ${reminds.map(p => {
+                const pct = p.shown ? Math.round((p.got / p.shown) * 100) : 0;
+                return `<div class="per">
+                    <span class="per-name">${escapeHtml(p.text)}</span>
+                    <span class="per-bar"><i class="${pct >= 80 ? 'ok' : pct < 50 ? 'bad' : ''}" style="width:${pct}%"></i></span>
+                    <span class="per-num">${p.got}/${p.shown}</span>
+                </div>`;
+            }).join('')}` : '';
+        return cards + per + rem;
     }
 }

@@ -456,6 +456,43 @@ ipcMain.handle('notify', (event, title, body) => {
   return true;
 });
 
+// ---------- 定时提醒小窗：屏幕右下角，点 Get = 做到了（规则和计时都在页面的 services/reminders.js）----------
+// 页面把「正弹着的提醒」整张发过来，空了就收起；不抢焦点，不占任务栏，跟着鼠标所在的那块屏
+const REMIND_W = 260, REMIND_ROW = 52;
+let remindWin = null;
+
+function showReminders(items, theme) {
+  if (!items || !items.length) { if (remindWin && !remindWin.isDestroyed()) remindWin.hide(); return; }
+  if (!remindWin || remindWin.isDestroyed()) {
+    remindWin = new BrowserWindow({
+      width: REMIND_W, height: REMIND_ROW, show: false, frame: false, transparent: true,
+      resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
+      skipTaskbar: true, alwaysOnTop: true,
+      webPreferences: { nodeIntegration: false, contextIsolation: true, preload: path.join(__dirname, 'remindPreload.js') }
+    });
+    remindWin.setAlwaysOnTop(true, 'screen-saver');
+    remindWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+    remindWin.on('close', (e) => { if (!isQuitting) { e.preventDefault(); remindWin.hide(); } });
+    remindWin.loadFile(path.join(__dirname, 'renderer', 'remind.html'));
+    // 调试实例：TODO_DEBUG_POPUP_EVAL 指向一个 js 文件时，小窗第一次弹出 2 秒后在小窗里执行它（模拟点 Get / ×）
+    if (process.env.TODO_DATA_DIR && process.env.TODO_DEBUG_POPUP_EVAL) {
+      remindWin.webContents.once('did-finish-load', () => setTimeout(() => {
+        remindWin.webContents.executeJavaScript(require('fs').readFileSync(process.env.TODO_DEBUG_POPUP_EVAL, 'utf8')).catch(e => console.error(e));
+      }, 2000));
+    }
+  }
+  const send = () => remindWin.webContents.send('remind-items', items, theme);
+  if (remindWin.webContents.isLoading()) remindWin.webContents.once('did-finish-load', send); else send();
+  const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const h = items.length * REMIND_ROW + 2;
+  remindWin.setBounds({ x: wa.x + wa.width - REMIND_W - 12, y: wa.y + wa.height - h - 12, width: REMIND_W, height: h });
+  if (!remindWin.isVisible()) remindWin.showInactive();
+}
+
+ipcMain.on('remind-show', (event, items, theme) => showReminders(items, theme));
+// 小窗里点 Get（got = true）或 ×（got = false，当作忽视）→ 交给页面记下来、排下一次
+ipcMain.on('remind-act', (event, id, got) => { if (mainWindow) mainWindow.webContents.send('remind-act', id, !!got); });
+
 app.on('before-quit', () => { isQuitting = true; });
 app.on('will-quit', () => { stopCollect(); globalShortcut.unregisterAll(); });
 

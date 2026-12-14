@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+    <title>Memo 提醒</title>
+    <style>
+        /* 定时提醒小窗：颜色和主窗口 index.html 的 :root 变量一致 */
+        :root { --bg: #FFFFFF; --fg: #111111; --muted: #8A8A8A; --line: #E8E8E8; --soft: #F5F5F5; --accent: #FF6A00; --on-accent: #FFFFFF; color-scheme: light; }
+        html.dark { --bg: #111111; --fg: #EEEEEE; --muted: #7C7C7C; --line: #262626; --soft: #1B1B1B; --on-accent: #111111; color-scheme: dark; }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+        body { font-family: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif; font-size: 13px; color: var(--fg); user-select: none; }
+        button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; padding: 0; }
+        #box { height: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+        .row { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 8px 0 14px; }
+        .row + .row { border-top: 1px solid var(--line); }
+        .dot { flex: 0 0 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+        .txt { flex: 1; min-width: 0; }
+        .txt b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .txt small { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; }
+        .get { padding: 5px 14px; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+        .get:hover { filter: brightness(1.08); }
+        .skip { width: 22px; height: 22px; border-radius: 5px; color: var(--muted); display: grid; place-items: center; }
+        .skip:hover { background: var(--soft); color: var(--fg); }
+    </style>
+</head>
+<body>
+    <div id="box"></div>
+    <script>
+        const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+        const box = document.getElementById('box');
+        window.remindAPI.onItems((items, theme) => {
+            document.documentElement.classList.toggle('dark', theme === 'dark');
+            box.innerHTML = items.map(it => `<div class="row">
+                <span class="dot"></span>
+                <span class="txt"><b>${esc(it.text)}</b><small>${esc(it.time)} · 每 ${it.every} 分钟</small></span>
+                <button class="get" data-id="${esc(it.id)}" title="做到了">Get</button>
+                <button class="skip" data-id="${esc(it.id)}" title="这次不做（算忽视）；不点的话 5 分钟后自动收起">×</button>
+            </div>`).join('');
+        });
+        box.addEventListener('click', (e) => {
+            const b = e.target.closest('button[data-id]');
+            if (b) window.remindAPI.act(b.dataset.id, b.classList.contains('get'));
+        });
+    </script>
+</body>
+</html>
